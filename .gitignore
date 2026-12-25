@@ -1,0 +1,8 @@
+*.o
+*.elf
+boot.bin
+kernel.bin
+custom_os.img
+custom_os.iso
+iso-boot.img
+.vscode/
