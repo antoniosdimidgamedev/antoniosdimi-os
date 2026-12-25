@@ -53,6 +53,7 @@ struct idt_pointer {
 } __attribute__((packed));
 
 extern void asm_keyboard_handler(void);
+extern void asm_timer_handler(void);
 
 static void outb(unsigned short port, unsigned char value) {
     __asm__ volatile("outb %0, %1" : : "a"(value), "d"(port));
@@ -62,7 +63,13 @@ void keyboard_init(void) {
     static struct idt_entry idt[256];
     struct idt_pointer idtp;
     uint32_t handler = (uint32_t)asm_keyboard_handler;
+    uint32_t timer_handler = (uint32_t)asm_timer_handler;
 
+    idt[32].offset_low = (uint16_t)timer_handler;
+    idt[32].selector = 0x08;
+    idt[32].zero = 0;
+    idt[32].type_attr = 0x8E;
+    idt[32].offset_high = (uint16_t)(timer_handler >> 16);
     idt[33].offset_low = (uint16_t)handler;
     idt[33].selector = 0x08;
     idt[33].zero = 0;
@@ -82,7 +89,7 @@ void keyboard_init(void) {
     outb(0xa1, 0x02);
     outb(0x21, 0x01);
     outb(0xa1, 0x01);
-    outb(0x21, (uint8_t)~(1 << 1));
+    outb(0x21, 0xfc);
     outb(0xa1, 0xff);
     __asm__ volatile("sti");
 }

@@ -38,9 +38,12 @@ keyboard.o: drivers/keyboard.c kernel/kernel.h
 shutdown.o: system/shutdown.c kernel/kernel.h
 	$(CC) $(COMMON_CFLAGS) -c -o $@ $<
 
-$(KERNEL_BIN): entry.o kernel.o keyboard.o shutdown.o config/linker.ld
+pit.o: drivers/pit.c drivers/pit.h
+	$(CC) $(COMMON_CFLAGS) -c -o $@ $<
+
+$(KERNEL_BIN): entry.o kernel.o keyboard.o shutdown.o pit.o config/linker.ld
 	$(LD) -m elf_i386 -T config/linker.ld -nostdlib entry.o kernel.o \
-		keyboard.o shutdown.o -o kernel.elf
+		keyboard.o shutdown.o pit.o -o kernel.elf
 	$(OBJCOPY) -O binary kernel.elf $@
 	@test "$$(wc -c < $@)" -le 16384 || { echo "Kernel exceeds bootloader's 32-sector limit" >&2; exit 1; }
 

@@ -23,3 +23,6 @@ passthrough is not required. The guest does not yet have a USB keyboard driver.
 
 The shell commands are built-in demonstrations, not full Linux utilities. This
 OS currently has no filesystem or POSIX/Linux compatibility layer.
+
+The text GUI update loop runs at 30 FPS using the PIT; display scanout frequency
+is set by the VGA device/emulator.

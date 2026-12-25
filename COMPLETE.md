@@ -48,3 +48,6 @@ type `reboot` to reset the machine.
 The guest reads the emulated PS/2 keyboard. QEMU forwards normal host keyboard
 input to it; USB passthrough is not needed (and this kernel does not yet include
 a USB host-controller/keyboard driver).
+
+The GUI's update loop is driven by the PIT at 30 frames per second. VGA hardware
+scanout remains controlled by the emulator/display.

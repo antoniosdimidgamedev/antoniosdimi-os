@@ -1,5 +1,6 @@
 #include "kernel.h"
 #include "../drivers/keyboard.h"
+#include "../drivers/pit.h"
 
 #define VGA_MEMORY 0xB8000
 #define VGA_WIDTH 80
@@ -12,12 +13,17 @@ static int right_shift_pressed;
 static int caps_lock_on;
 static int extended_scancode;
 static int pause_scancodes;
-static unsigned int uptime_ticks;
 static char input_buffer[80];
 static int input_length;
 
 static unsigned char *vga(void) {
     return (unsigned char *)VGA_MEMORY;
+}
+
+static void write_cell(int x, int y, char character, unsigned char color) {
+    int offset = (y * VGA_WIDTH + x) * 2;
+    vga()[offset] = (unsigned char)character;
+    vga()[offset + 1] = color;
 }
 
 static int string_equal(const char *a, const char *b) {
@@ -265,7 +271,8 @@ static void draw_desktop(void) {
     cursor_y = 0;
     print_string(" Antoniosdimi OS");
     cursor_x = 65;
-    print_string(" GUI | ESC");
+    print_string("FPS 30");
+    write_cell(79, 0, '|', 0x1f);
     cursor_x = 2;
     cursor_y = 2;
     print_string("[ Terminal ]");
@@ -277,6 +284,13 @@ static void draw_desktop(void) {
     print_string("ESC exits the desktop.");
 }
 
+static void render_desktop_frame(unsigned int frame) {
+    static const char animation[] = "|/-\\";
+    write_cell(75, 0, (char)('0' + (frame / 10) % 3), 0x1f);
+    write_cell(76, 0, (char)('0' + frame % 10), 0x1f);
+    write_cell(79, 0, animation[frame % 4], 0x1f);
+}
+
 static void gui_mode(void) {
     draw_desktop();
     cursor_x = 2;
@@ -284,13 +298,18 @@ static void gui_mode(void) {
     print_prompt();
     input_length = 0;
     input_buffer[0] = 0;
+    unsigned int last_frame_tick = pit_get_ticks();
 
     for (;;) {
-        unsigned char key = keyboard_pop_scancode();
-        if (key) {
+        unsigned char key;
+        while ((key = keyboard_pop_scancode()) != 0) {
             if (process_scancode(key, 1)) return;
         }
-        uptime_ticks++;
+        unsigned int ticks = pit_get_ticks();
+        if (ticks != last_frame_tick) {
+            last_frame_tick = ticks;
+            render_desktop_frame(ticks % PIT_TICKS_PER_SECOND);
+        }
         __asm__ volatile("hlt");
     }
 }
@@ -320,7 +339,7 @@ static void execute_command(char *command) {
         print_string("root\n");
     } else if (string_equal(command, "uptime")) {
         print_string("up ");
-        print_int(uptime_ticks / 100);
+        print_int(pit_get_ticks() / PIT_TICKS_PER_SECOND);
         print_string(" seconds\n");
     } else if (string_equal(command, "free")) {
         print_string("              total        used        free\n");
@@ -353,6 +372,7 @@ static void execute_command(char *command) {
 
 void kernel_main(void) {
     clear_screen();
+    pit_init();
     keyboard_init();
     print_string("Antoniosdimi OS 1.1\n");
     print_string("Type 'help' for commands. Type 'gui' for desktop.\n");
@@ -362,11 +382,10 @@ void kernel_main(void) {
     input_buffer[0] = 0;
 
     for (;;) {
-        unsigned char key = keyboard_pop_scancode();
-        if (key) {
+        unsigned char key;
+        while ((key = keyboard_pop_scancode()) != 0) {
             process_scancode(key, 0);
         }
-        uptime_ticks++;
         __asm__ volatile("hlt");
     }
 }
